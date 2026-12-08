@@ -113,13 +113,25 @@ describe("App — atalhos e eventos da janela principal", () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.now() + 1000);
     fireEvent.blur(window);
+    vi.advanceTimersByTime(200);
     expect(hideWindow).toHaveBeenCalled();
+  });
+
+  it("Modo 1: recuperar o foco logo após o blur não esconde a janela", async () => {
+    await mount();
+    vi.useFakeTimers();
+    fireEvent.blur(window);
+    fireEvent.focus(window);
+    vi.advanceTimersByTime(200);
+    expect(hideWindow).not.toHaveBeenCalled();
   });
 
   it("Modo 1: blur logo depois de abrir é ignorado", async () => {
     await mount();
     await act(async () => handlers.get("fpaste://opened")?.());
+    vi.useFakeTimers();
     fireEvent.blur(window);
+    vi.advanceTimersByTime(200);
     expect(hideWindow).not.toHaveBeenCalled();
   });
 
@@ -129,6 +141,7 @@ describe("App — atalhos e eventos da janela principal", () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.now() + 5000);
     fireEvent.blur(window);
+    vi.advanceTimersByTime(200);
     expect(hideWindow).not.toHaveBeenCalled();
   });
 

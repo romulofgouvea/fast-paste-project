@@ -178,6 +178,25 @@ pub fn insert_or_touch(conn: &Connection, item: &NewItem) -> Result<(i64, bool),
     Ok((conn.last_insert_rowid(), true))
 }
 
+/// `true` se já há um item com este hash (sem promovê-lo ao topo).
+pub fn hash_exists(conn: &Connection, hash: &str) -> Result<bool, AppError> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM clipboard_history WHERE hash = ?1)",
+        [hash],
+        |row| row.get(0),
+    )?)
+}
+
+/// Insere um item vindo de backup, preservando a data e o estado de fixado.
+pub fn restore(conn: &Connection, item: &NewItem, timestamp: i64, pinned: bool) -> Result<(), AppError> {
+    let (id, _) = insert_or_touch(conn, item)?;
+    conn.execute(
+        "UPDATE clipboard_history SET timestamp = ?1, pinned = ?2 WHERE id = ?3",
+        rusqlite::params![timestamp, pinned, id],
+    )?;
+    Ok(())
+}
+
 /// Paginação por deslocamento conforme a spec. Busca LIMIT size+1 para
 /// detectar se há mais páginas sem um COUNT extra.
 pub fn query_page(
@@ -196,8 +215,9 @@ pub fn query_page(
     let mut params: Vec<String> = Vec::new();
 
     if let Some(q) = search.filter(|q| !q.trim().is_empty()) {
-        wheres.push("(content LIKE ? OR preview_text LIKE ?)");
-        let pattern = format!("%{}%", q.trim());
+        wheres.push(r"(content LIKE ? ESCAPE '\' OR preview_text LIKE ? ESCAPE '\')");
+        let literal = q.trim().replace('\\', r"\\").replace('%', r"\%").replace('_', r"\_");
+        let pattern = format!("%{literal}%");
         params.push(pattern.clone());
         params.push(pattern);
     }
@@ -510,6 +530,30 @@ mod tests {
         assert!(items.is_empty());
         let (items, _) = query_page(&conn, 0, 20, None, None, None).unwrap();
         assert_eq!(items.len(), 1);
+    }
+
+    #[test]
+    fn search_treats_like_wildcards_literally() {
+        let conn = mem_db();
+        for text in ["100% pronto", "100 reais", "a_b", "axb", "c\\d"] {
+            insert_or_touch(&conn, &text_item(text)).unwrap();
+        }
+        for (query, expected) in [("100%", "100% pronto"), ("a_b", "a_b"), ("c\\d", "c\\d")] {
+            let (items, _) = query_page(&conn, 0, 20, Some(query), None, None).unwrap();
+            assert_eq!(items.len(), 1, "{query}");
+            assert_eq!(items[0].content.as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn restored_items_keep_date_and_pin() {
+        let conn = mem_db();
+        restore(&conn, &text_item("velho"), 1234, true).unwrap();
+        let (items, _) = query_page(&conn, 0, 20, None, None, None).unwrap();
+        assert_eq!(items[0].timestamp, 1234);
+        assert!(items[0].pinned);
+        assert!(hash_exists(&conn, &crate::crypto::sha256_hex(b"velho")).unwrap());
+        assert!(!hash_exists(&conn, "inexistente").unwrap());
     }
 
     #[test]

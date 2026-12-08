@@ -36,7 +36,10 @@ export function ContextMenu({ x, y, actions, onClose }: Props) {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      // Senão o App também trataria o Esc e fecharia a janela inteira.
+      e.stopPropagation();
+      onClose();
     };
     window.addEventListener("mousedown", onDown, true);
     window.addEventListener("keydown", onKey, true);

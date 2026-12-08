@@ -39,6 +39,15 @@ describe("ContextMenu", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it("Escape no menu não chega aos atalhos da janela", () => {
+    setup([{ label: "Fixar", onClick: vi.fn() }]);
+    const onWindowKey = vi.fn();
+    window.addEventListener("keydown", onWindowKey);
+    fireEvent.keyDown(screen.getByText("fora"), { key: "Escape" });
+    window.removeEventListener("keydown", onWindowKey);
+    expect(onWindowKey).not.toHaveBeenCalled();
+  });
+
   it("clique fora fecha o menu", () => {
     const onClose = setup([{ label: "Fixar", onClick: vi.fn() }]);
     fireEvent.mouseDown(screen.getByText("fora"));

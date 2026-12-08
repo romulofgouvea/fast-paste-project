@@ -3,12 +3,12 @@ use std::io::{Read as _, Write as _};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::db::{self, ClipKind};
 use crate::error::AppError;
-use crate::AppState;
+use crate::state::AppState;
 
 /// Teto de bytes descompactados por entrada do zip — barra zip bombs no import.
 const MAX_ENTRY_BYTES: u64 = 512 * 1024 * 1024;
@@ -30,7 +30,7 @@ pub struct ImportSummary {
 }
 
 /// Linha crua lida do banco de um backup: (type, content, preview_text,
-/// secure_file_path, hash, size_bytes).
+/// secure_file_path, hash, size_bytes, timestamp, pinned).
 type BackupRow = (
     ClipKind,
     Option<String>,
@@ -38,13 +38,16 @@ type BackupRow = (
     Option<String>,
     String,
     i64,
+    i64,
+    bool,
 );
 
 /// Gera um snapshot consistente do banco cifrado (VACUUM INTO) e compacta
 /// junto com a pasta de mídia em um .zip, opcionalmente protegido por senha
 /// (AES-256 por entrada). O conteúdo já sai cifrado — a senha do zip é uma
 /// segunda camada para o trânsito/compartilhamento do arquivo de backup.
-#[tauri::command]
+// (async): o diálogo bloqueante congelaria o app na thread principal.
+#[tauri::command(async)]
 pub fn export_backup(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -107,7 +110,7 @@ pub fn export_backup(
 
 /// Importa um backup gerado pelo FPaste, mesclando por hash com o histórico
 /// atual para não duplicar itens já existentes (spec §5.3).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn import_backup(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -165,7 +168,7 @@ pub fn import_backup(
 
     let rows: Vec<BackupRow> = {
         let mut stmt = backup_conn
-            .prepare("SELECT type, content, preview_text, secure_file_path, hash, size_bytes FROM clipboard_history")?;
+            .prepare("SELECT type, content, preview_text, secure_file_path, hash, size_bytes, timestamp, pinned FROM clipboard_history")?;
         let collected = stmt
             .query_map([], |r| {
                 Ok((
@@ -175,6 +178,8 @@ pub fn import_backup(
                     r.get(3)?,
                     r.get(4)?,
                     r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
                 ))
             })?
             .collect::<Result<_, _>>()?;
@@ -186,8 +191,8 @@ pub fn import_backup(
     let mut skipped = 0i64;
     let media_dir = state.data_dir.join("media");
     let conn = state.db()?;
-    for (kind, content, preview, old_file_path, hash, size) in rows {
-        if db::touch_by_hash(&conn, &hash)?.is_some() {
+    for (kind, content, preview, old_file_path, hash, size, timestamp, pinned) in rows {
+        if db::hash_exists(&conn, &hash)? {
             skipped += 1;
             continue;
         }
@@ -206,7 +211,7 @@ pub fn import_backup(
             }
             None => None,
         };
-        db::insert_or_touch(
+        db::restore(
             &conn,
             &db::NewItem {
                 kind,
@@ -216,10 +221,13 @@ pub fn import_backup(
                 hash,
                 size_bytes: size,
             },
+            timestamp,
+            pinned,
         )?;
         imported += 1;
     }
 
+    let _ = app.emit("clipboard://new-item", ());
     Ok(ImportSummary { imported, skipped })
 }
 

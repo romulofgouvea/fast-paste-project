@@ -3,7 +3,7 @@ use tauri::{AppHandle, State};
 
 use crate::error::AppError;
 use crate::settings;
-use crate::AppState;
+use crate::state::AppState;
 
 #[tauri::command]
 pub fn set_auto_paste(

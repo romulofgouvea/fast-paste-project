@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
-import { load } from "@tauri-apps/plugin-store";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { emit } from "@tauri-apps/api/event";
-import { invoke } from "@tauri-apps/api/core";
 import { ACCENT_PRESETS, useTheme, type ThemeMode } from "../hooks/useTheme";
 import {
   exportBackup,
@@ -17,8 +14,12 @@ import {
   macosAccessibilityTrusted,
   openMacosAccessibilitySettings,
   hideSettings,
+  getStorageInfo,
+  clearHistory,
+  type StorageInfo,
   type ImportSummary,
 } from "../lib/api";
+import { getSetting, notifySettingsChanged, setSetting } from "../lib/settingsStore";
 import {
   currentModifiers,
   displayShortcut,
@@ -37,10 +38,8 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 ];
 
 async function saveSetting(key: string, value: string) {
-  const store = await load("settings.json");
-  await store.set(key, value);
-  await store.save();
-  await emit("fpaste://settings-changed");
+  await setSetting(key, value);
+  await notifySettingsChanged();
 }
 
 export default function Settings() {
@@ -101,10 +100,8 @@ function AppearanceTab() {
   const [accent, setAccentState] = useState(ACCENT_PRESETS["GNOME (Adwaita)"]);
 
   useEffect(() => {
-    void load("settings.json").then(async (store) => {
-      setThemeState(((await store.get<string>("theme")) as ThemeMode) || "system");
-      setAccentState((await store.get<string>("accent")) || ACCENT_PRESETS["GNOME (Adwaita)"]);
-    });
+    void getSetting<string>("theme").then((v) => setThemeState((v as ThemeMode) || "system"));
+    void getSetting<string>("accent").then((v) => setAccentState(v || ACCENT_PRESETS["GNOME (Adwaita)"]));
   }, []);
 
   const themeOptions: { id: ThemeMode; label: string; desc: string }[] = [
@@ -186,9 +183,7 @@ function ShortcutsTab() {
     void getHotkey().then(setShortcut).catch(() => {});
     void getAutoPaste().then(setAutoPasteState).catch(() => {});
     void isEnabled().then(setAutostart).catch(() => {});
-    void load("settings.json").then(async (store) => {
-      setOpenCentered(await store.get<boolean>("openCentered") || false);
-    });
+    void getSetting<boolean>("openCentered").then((v) => setOpenCentered(v || false));
   }, []);
 
   // macOS: reconfere a permissão de Acessibilidade ao montar e sempre que a
@@ -253,9 +248,16 @@ function ShortcutsTab() {
         setPartial(mods.length ? `${displayShortcut(mods.join("+"))} +` : "");
       }
     };
+    // Fechar a janela só a esconde: sem isto o atalho ficaria suspenso.
+    const onBlur = () => {
+      void resumeHotkey();
+      finishRecording();
+    };
+    window.addEventListener("blur", onBlur);
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("keyup", onKeyUp, true);
     return () => {
+      window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
       // Se o componente desmontar (ex.: trocou de aba) no meio da gravação,
@@ -380,10 +382,7 @@ function ShortcutsTab() {
             onChange={(e) => {
               const checked = e.target.checked;
               setOpenCentered(checked);
-              void load("settings.json").then(async (store) => {
-                await store.set("openCentered", checked);
-                await store.save();
-              });
+              void setSetting("openCentered", checked);
             }}
             className="shrink-0 w-4 h-4 accent-[var(--accent-color)]"
           />
@@ -393,17 +392,11 @@ function ShortcutsTab() {
   );
 }
 
-interface StorageInfo {
-  path: string;
-  dbSizeBytes: number;
-  itemCount: number;
-}
-
 function StorageTab() {
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  const refresh = () => void invoke<StorageInfo>("get_storage_info").then(setInfo);
+  const refresh = () => void getStorageInfo().then(setInfo);
   useEffect(refresh, []);
 
   const formatSize = (bytes: number) => {
@@ -437,7 +430,7 @@ function StorageTab() {
             <span className="text-sm text-red-500">Apagar todo o histórico?</span>
             <button
               onClick={() => {
-                void invoke("clear_history").then(() => {
+                void clearHistory().then(() => {
                   setConfirming(false);
                   refresh();
                 });

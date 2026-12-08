@@ -67,6 +67,15 @@ describe("ItemGrid", () => {
     expect(actions.setSelectedIndex).toHaveBeenCalledWith(1);
   });
 
+  it("rolar a lista sob o mouse parado não muda o destaque", () => {
+    useHistory.setState({ items: [make(1, "primeiro"), make(2, "segundo")] });
+    render(<ItemGrid />);
+    const at = { screenX: 50, screenY: 60 };
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /primeiro/i }), at);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /segundo/i }), at);
+    expect(actions.setSelectedIndex).toHaveBeenCalledTimes(1);
+  });
+
   it("fixar e excluir chamam as ações do store", () => {
     useHistory.setState({ items: [make(1, "primeiro")] });
     render(<ItemGrid />);

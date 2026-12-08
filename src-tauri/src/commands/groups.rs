@@ -2,7 +2,7 @@ use tauri::State;
 
 use crate::db;
 use crate::error::AppError;
-use crate::AppState;
+use crate::state::AppState;
 
 #[tauri::command]
 pub fn list_groups(state: State<'_, AppState>) -> Result<Vec<db::Group>, AppError> {

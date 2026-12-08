@@ -2,7 +2,7 @@ use serde_json::json;
 use tauri::{AppHandle, State};
 
 use crate::error::AppError;
-use crate::AppState;
+use crate::state::AppState;
 use crate::{hotkey, settings};
 
 /// Valida, registra e persiste uma nova hotkey global vinda do key recorder.

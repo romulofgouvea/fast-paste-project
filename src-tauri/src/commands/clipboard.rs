@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::db;
 use crate::error::AppError;
-use crate::AppState;
+use crate::state::AppState;
 use crate::{hotkey, media};
 
 /// Conteúdo a ser devolvido ao clipboard do SO.

@@ -3,7 +3,7 @@ use tauri::State;
 
 use crate::db::{self, ClipItem};
 use crate::error::AppError;
-use crate::AppState;
+use crate::state::AppState;
 
 #[derive(Serialize)]
 pub struct HistoryPage {

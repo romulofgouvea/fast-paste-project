@@ -2,7 +2,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 use crate::error::AppError;
-use crate::AppState;
+use crate::state::AppState;
 
 /// Handle da janela que estava em primeiro plano antes do FPaste abrir —
 /// usada pelo auto-paste para devolver o foco e simular Ctrl+V nela.
@@ -184,6 +184,33 @@ fn prepare_show(app: &AppHandle, window: &tauri::WebviewWindow) -> bool {
     true
 }
 
+/// Mostra a janela já com o foco do teclado.
+pub fn show_focused(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    {
+        let win = window.clone();
+        let _ = window.run_on_main_thread(move || refresh_x11_user_time(&win));
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// A hotkey global não passa pelo GTK, então a janela reabriria com o horário
+/// da última interação e o GNOME (X11) negaria o foco a ela.
+#[cfg(target_os = "linux")]
+fn refresh_x11_user_time(window: &tauri::WebviewWindow) {
+    use gtk::prelude::*;
+
+    let Ok(gtk_window) = window.gtk_window() else {
+        return;
+    };
+    gtk_window.realize();
+    // No Wayland o downcast falha e nada é feito.
+    if let Some(Ok(x11)) = gtk_window.window().map(|w| w.downcast::<gdkx11::X11Window>()) {
+        x11.set_user_time(gdkx11::functions::x11_get_server_time(&x11));
+    }
+}
+
 /// Mostra a janela principal sob o cursor (com clamp para não sair do monitor)
 /// ou a esconde se já estiver visível. Usado pela hotkey global.
 pub fn toggle_main_window(app: &AppHandle) {
@@ -219,8 +246,7 @@ pub fn toggle_main_window(app: &AppHandle) {
         }
         let _ = window.set_position(PhysicalPosition::new(x as i32, y as i32));
     }
-    let _ = window.show();
-    let _ = window.set_focus();
+    show_focused(&window);
     let _ = app.emit("fpaste://opened", ());
 }
 
@@ -235,8 +261,7 @@ pub fn toggle_main_window_centered(app: &AppHandle) {
         return;
     }
     let _ = window.center();
-    let _ = window.show();
-    let _ = window.set_focus();
+    show_focused(&window);
     let _ = app.emit("fpaste://opened", ());
 }
 

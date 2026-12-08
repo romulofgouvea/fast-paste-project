@@ -6,7 +6,7 @@ use tauri::State;
 use crate::db;
 use crate::error::AppError;
 use crate::media;
-use crate::AppState;
+use crate::state::AppState;
 
 const THUMB_MAX_PX: u32 = 320;
 

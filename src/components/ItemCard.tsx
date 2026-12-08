@@ -19,7 +19,7 @@ interface Props {
   item: ClipItem;
   selected?: boolean;
   onSelect: (id: number) => void;
-  onHover?: () => void;
+  onHover?: (e: React.MouseEvent) => void;
   onDelete: (id: number) => void;
   onTogglePin: (id: number) => void;
 }
@@ -30,7 +30,8 @@ export const ItemCard = memo(function ItemCard({ item, selected, onSelect, onHov
   const favicon = useMemo(() => (item.type === "link" ? faviconOf(fullText) : ""), [item.type, fullText]);
 
   const highlighted = useMemo(() => {
-    if (item.type !== "code") return null;
+    // Colorir textos enormes travaria a lista.
+    if (item.type !== "code" || fullText.length > 20_000) return null;
     try { return hljs.highlightAuto(fullText).value; } catch { return null; }
   }, [item.type, fullText]);
 
@@ -114,7 +115,7 @@ export const ItemCard = memo(function ItemCard({ item, selected, onSelect, onHov
         onDragStart={handleDragStart}
         onClick={() => onSelect(item.id)}
         onContextMenu={openMenu}
-        onMouseEnter={() => { onHover?.(); handleMouseEnter(); }}
+        onMouseEnter={(e) => { onHover?.(e); handleMouseEnter(); }}
         onMouseLeave={handleMouseLeave}
         onWheel={handleWheel}
         className={`group relative w-full text-left rounded-xl border transition-all cursor-pointer overflow-hidden flex items-stretch h-[60px] ${

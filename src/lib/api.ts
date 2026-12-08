@@ -144,3 +144,17 @@ export function openMacosAccessibilitySettings(): Promise<void> {
 export function hideSettings(): Promise<void> {
   return invoke("hide_settings");
 }
+
+export interface StorageInfo {
+  path: string;
+  dbSizeBytes: number;
+  itemCount: number;
+}
+
+export function getStorageInfo(): Promise<StorageInfo> {
+  return invoke<StorageInfo>("get_storage_info");
+}
+
+export function clearHistory(): Promise<void> {
+  return invoke("clear_history");
+}

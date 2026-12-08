@@ -175,6 +175,16 @@ describe("Settings — geral", () => {
     expect(screen.getByText("Ctrl + '")).toBeDefined();
   });
 
+  it("perder o foco durante a gravação restaura o atalho", async () => {
+    await renderShortcuts();
+    fireEvent.click(screen.getByText("Ctrl + '"));
+    await waitFor(() => expect(calls("suspend_hotkey")).toHaveLength(1));
+
+    fireEvent.blur(window);
+
+    await waitFor(() => expect(calls("resume_hotkey")).toHaveLength(1));
+  });
+
   it("combinação sem modificador é rejeitada e o atalho antigo volta", async () => {
     await renderShortcuts();
     fireEvent.click(screen.getByText("Ctrl + '"));

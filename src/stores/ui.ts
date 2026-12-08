@@ -1,9 +1,8 @@
 import { create } from "zustand";
-import { load } from "@tauri-apps/plugin-store";
+import { getSetting, setSetting } from "../lib/settingsStore";
 
 export type ViewMode = "modo1" | "modo2";
 
-const STORE_FILE = "settings.json";
 const KEY = "viewMode";
 
 interface UiState {
@@ -29,16 +28,12 @@ export const useUi = create<UiState>((set, get) => ({
   toggleViewMode: () => {
     const next: ViewMode = get().viewMode === "modo1" ? "modo2" : "modo1";
     set({ viewMode: next });
-    void load(STORE_FILE).then(async (store) => {
-      await store.set(KEY, next);
-      await store.save();
-    });
+    void setSetting(KEY, next);
   },
 
   hydrate: async () => {
     if (get().hydrated) return;
-    const store = await load(STORE_FILE);
-    const saved = await store.get<string>(KEY);
+    const saved = await getSetting<string>(KEY);
     set({ viewMode: saved === "modo2" ? "modo2" : "modo1", hydrated: true });
   },
 }));

@@ -1,8 +1,8 @@
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use crate::error::AppError;
-use crate::AppState;
+use crate::state::AppState;
 
 #[derive(Serialize)]
 pub struct StorageInfo {
@@ -28,7 +28,7 @@ pub fn get_storage_info(state: State<'_, AppState>) -> Result<StorageInfo, AppEr
 }
 
 #[tauri::command]
-pub fn clear_history(state: State<'_, AppState>) -> Result<(), AppError> {
+pub fn clear_history(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
     {
         let conn = state.db()?;
         conn.execute("DELETE FROM clipboard_history", [])?;
@@ -37,5 +37,7 @@ pub fn clear_history(state: State<'_, AppState>) -> Result<(), AppError> {
     if let Ok(mut cache) = state.thumb_cache() {
         cache.clear();
     }
+    // A janela principal pode estar aberta (Modo 2): recarrega a lista.
+    let _ = app.emit("clipboard://new-item", ());
     Ok(())
 }

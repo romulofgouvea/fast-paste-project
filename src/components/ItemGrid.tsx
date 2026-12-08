@@ -17,6 +17,7 @@ export function ItemGrid() {
   const isModo2 = useUi((s) => s.viewMode === "modo2");
   const sentinelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastMouse = useRef({ x: NaN, y: NaN });
   const itemRefs = useRef<Map<number, HTMLElement>>(new Map());
 
   // Sentinela observada a ~20% do fim ≈ gatilho aos 80% do conteúdo (spec §4).
@@ -32,7 +33,8 @@ export function ItemGrid() {
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [loadMore]);
+    // `items`: reavalia se a sentinela continuar visível após uma página curta.
+  }, [loadMore, items]);
 
   // Acompanha a navegação por ↑/↓ rolando o item destacado para a área visível.
   useEffect(() => {
@@ -43,6 +45,8 @@ export function ItemGrid() {
   return (
     <div
       ref={scrollRef}
+      id="history-list"
+      onMouseMove={(e) => { lastMouse.current = { x: e.screenX, y: e.screenY }; }}
       className="fpaste-scroll grow overflow-y-auto px-5 pb-2 space-y-1.5"
       {...dragRegionProps(isModo2)}
     >
@@ -69,7 +73,12 @@ export function ItemGrid() {
             item={item}
             selected={i === selectedIndex}
             onSelect={(id) => void selectItem(id)}
-            onHover={() => setSelectedIndex(i)}
+            onHover={(e) => {
+              // Rolar com ↑/↓ passa itens sob o mouse parado: isso não é um hover.
+              if (e.screenX === lastMouse.current.x && e.screenY === lastMouse.current.y) return;
+              lastMouse.current = { x: e.screenX, y: e.screenY };
+              setSelectedIndex(i);
+            }}
             onDelete={(id) => void remove(id)}
             onTogglePin={(id) => void togglePinned(id)}
           />

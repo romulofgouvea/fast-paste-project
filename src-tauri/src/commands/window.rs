@@ -23,8 +23,7 @@ pub fn open_settings(app: AppHandle) -> Result<(), AppError> {
         .get_webview_window("settings")
         .ok_or(AppError::Message("janela 'settings' não encontrada".into()))?;
     let _ = window.unminimize();
-    let _ = window.show();
-    let _ = window.set_focus();
+    crate::hotkey::show_focused(&window);
     Ok(())
 }
 

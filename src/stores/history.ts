@@ -8,6 +8,9 @@ function fetchPage(rawQuery: string, groupFilter: number | null, page: number): 
   return getHistory(page, search, typeFilter, groupFilter ?? undefined);
 }
 
+/** Invalida respostas pendentes: só a última busca pode alterar a lista. */
+let searchSeq = 0;
+
 interface HistoryState {
   items: ClipItem[];
   page: number;
@@ -48,12 +51,14 @@ export const useHistory = create<HistoryState>((set, get) => ({
 
   refresh: async () => {
     const { rawQuery, groupFilter } = get();
+    const seq = ++searchSeq;
     set({ isLoading: true });
     try {
       const result = await fetchPage(rawQuery, groupFilter, 0);
+      if (seq !== searchSeq) return;
       set({ items: result.items, page: 1, hasMore: result.hasMore, selectedIndex: 0 });
     } finally {
-      set({ isLoading: false });
+      if (seq === searchSeq) set({ isLoading: false });
     }
   },
 
@@ -61,22 +66,32 @@ export const useHistory = create<HistoryState>((set, get) => ({
   loadMore: async () => {
     const { isLoading, hasMore, page, rawQuery, groupFilter } = get();
     if (isLoading || !hasMore) return;
+    const seq = searchSeq;
     set({ isLoading: true });
     try {
       const result = await fetchPage(rawQuery, groupFilter, page);
+      if (seq !== searchSeq) return;
       set((state) => ({
-        items: [...state.items, ...result.items],
+        items: [...state.items, ...result.items.filter((n) => !state.items.some((i) => i.id === n.id))],
         page: state.page + 1,
         hasMore: result.hasMore,
       }));
     } finally {
-      set({ isLoading: false });
+      if (seq === searchSeq) set({ isLoading: false });
     }
   },
 
   remove: async (id) => {
     await deleteItem(id);
-    set((state) => ({ items: state.items.filter((i) => i.id !== id) }));
+    set((state) => {
+      const items = state.items.filter((i) => i.id !== id);
+      return {
+        items,
+        selectedIndex: Math.max(0, Math.min(state.selectedIndex, items.length - 1)),
+        // O deslocamento das páginas mudou: relê a última carregada (loadMore descarta repetidos).
+        page: Math.max(0, state.page - 1),
+      };
+    });
   },
 
   togglePinned: async (id) => {

@@ -149,6 +149,48 @@ describe("history store — ações", () => {
     expect(useHistory.getState().items.find((i) => i.id === 1)?.pinned).toBe(false);
   });
 
+  it("descarta a resposta de uma busca antiga que chega depois da nova", async () => {
+    let finishOld!: (p: { items: ClipItem[]; hasMore: boolean }) => void;
+    getHistoryMock.mockReturnValueOnce(new Promise((r) => { finishOld = r; }));
+    const old = useHistory.getState().refresh();
+    getHistoryMock.mockResolvedValueOnce({ items: [make(9)], hasMore: false });
+    await useHistory.getState().refresh();
+    finishOld({ items: [make(1)], hasMore: true });
+    await old;
+
+    expect(useHistory.getState().items.map((i) => i.id)).toEqual([9]);
+    expect(useHistory.getState().hasMore).toBe(false);
+  });
+
+  it("loadMore em andamento não mistura itens na nova busca", async () => {
+    let finishPage!: (p: { items: ClipItem[]; hasMore: boolean }) => void;
+    getHistoryMock.mockReturnValueOnce(new Promise((r) => { finishPage = r; }));
+    const page = useHistory.getState().loadMore();
+    getHistoryMock.mockResolvedValueOnce({ items: [make(9)], hasMore: false });
+    await useHistory.getState().refresh();
+    finishPage({ items: [make(1)], hasMore: true });
+    await page;
+
+    expect(useHistory.getState().items.map((i) => i.id)).toEqual([9]);
+  });
+
+  it("remover o último item mantém a seleção dentro da lista", async () => {
+    useHistory.setState({ items: [make(1), make(2)], selectedIndex: 1 });
+    await useHistory.getState().remove(2);
+    expect(useHistory.getState().selectedIndex).toBe(0);
+  });
+
+  it("depois de remover, a paginação não pula itens", async () => {
+    const all = Array.from({ length: 5 }, (_, i) => make(i + 1));
+    useHistory.setState({ items: all.slice(0, 2), page: 1 });
+    await useHistory.getState().remove(1);
+    // O backend agora tem 2..5: a página 0 é [2, 3] e a 1 é [4, 5].
+    getHistoryMock.mockImplementation(async (p) => ({ items: all.slice(1 + p * 2, 3 + p * 2), hasMore: p < 1 }));
+    await useHistory.getState().loadMore();
+    await useHistory.getState().loadMore();
+    expect(useHistory.getState().items.map((i) => i.id)).toEqual([2, 3, 4, 5]);
+  });
+
   it("setSelectedIndex define o item destacado", () => {
     useHistory.getState().setSelectedIndex(7);
     expect(useHistory.getState().selectedIndex).toBe(7);

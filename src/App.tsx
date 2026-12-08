@@ -31,6 +31,8 @@ export default function App() {
     const unOpened = listen("fpaste://opened", () => {
       openedAt.current = Date.now();
       setQuery("");
+      const list = document.getElementById("history-list");
+      if (list) list.scrollTop = 0;
       searchRef.current?.focus();
       searchRef.current?.select();
     });
@@ -63,10 +65,17 @@ export default function App() {
     // Modo 1 (padrão): clicar fora fecha o FPaste, como um popup normal.
     // Modo 2: a janela fica aberta até a hotkey ser pressionada de novo ou
     // o botão de fechar ser clicado — ignora o blur completamente.
+    // No X11 a própria hotkey tira o foco por um instante: sem a espera, o blur
+    // esconderia a janela antes do toggle, que então a reabriria.
+    let blurTimer: ReturnType<typeof setTimeout> | undefined;
+    const onFocus = () => clearTimeout(blurTimer);
     const onBlur = () => {
       if (useUi.getState().viewMode === "modo2") return;
       if (suppressBlur.current) return;
-      if (Date.now() - openedAt.current > 400) void hideWindow();
+      if (Date.now() - openedAt.current > 400) {
+        clearTimeout(blurTimer);
+        blurTimer = setTimeout(() => void hideWindow(), 150);
+      }
     };
 
     // Registra como suprimir o blur enquanto a janela de settings abre — evita
@@ -76,10 +85,13 @@ export default function App() {
       setTimeout(() => { suppressBlur.current = false; }, ms);
     });
     window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
 
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      clearTimeout(blurTimer);
       unregisterSuppressor();
       void unNewItem.then((fn) => fn());
       void unOpened.then((fn) => fn());
