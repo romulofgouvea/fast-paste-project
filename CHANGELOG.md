@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.10] - 2026-12-08
+
+### Segurança
+- **Dependências**: Atualizadas as bibliotecas com vulnerabilidades conhecidas, incluindo uma falha crítica na `zip`, usada na importação de backups.
+
 ## [0.1.9] - 2026-12-08
 
 ### Corrigido
