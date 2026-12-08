@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.9] - 2026-12-08
+
+### Corrigido
+- **Foco ao abrir (GNOME/X11)**: A busca já abre com foco e as setas funcionam sem precisar clicar na janela.
+- **Setas e mouse**: Navegar com ↑/↓ não volta mais para o item sob o mouse parado, e a lista sempre reabre no topo.
+- **Backup**: Gerar ou importar backup não congela mais o app, e a importação preserva datas e itens fixados.
+- **Atalho global**: O app inicia mesmo se o atalho padrão estiver em uso, e fechar as configurações durante a gravação não deixa mais o atalho desligado.
+- **Busca**: Digitar rápido não mostra mais resultados antigos, e `%` e `_` são buscados como texto comum.
+- **Lista**: Excluir itens não faz mais o scroll pular outros nem perder a seleção, a lista atualiza ao limpar ou importar o histórico, e códigos muito grandes não a travam.
+- **Menu de contexto**: Esc fecha só o menu, não a janela inteira.
+
 ## [0.1.8] - 2026-09-03
 
 ### Corrigido
